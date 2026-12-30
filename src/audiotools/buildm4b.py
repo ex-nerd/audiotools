@@ -2,6 +2,13 @@
 @todo Put these variables into CLI config?
 """
 
+import os
+import shutil
+import subprocess
+import sys
+
+from mutagen.mp4 import MP4
+
 # Force build, regardless of meta data
 force = True
 
@@ -17,11 +24,6 @@ max_size = 300
 max_size = None
 
 ###############################################################################
-
-import os, sys, re
-import shutil
-import subprocess
-from mutagen.mp4 import MP4
 
 t4 = {
     "album": "\xa9alb",
@@ -76,7 +78,7 @@ def timestr(secs):
     secs = secs % 3600
     mins = int(secs // 60)
     secs = secs % 60
-    return "{0:02}:{1:02}:{2:02}.{3:03.0f}".format(hours, mins, secs, ms)
+    return f"{hours:02}:{mins:02}:{secs:02}.{ms:03.0f}"
 
 
 def pick_file(*paths) -> str:
@@ -88,10 +90,12 @@ def pick_file(*paths) -> str:
 
 def encode(title, burn, meta):
     if not title:
-        raise Exception("Couldn't determine new filename. Do your source files contain 'album' tags?")
+        raise Exception(
+            "Couldn't determine new filename. Do your source files contain 'album' tags?"
+        )
     safe_title = title.replace("/", "-")
     chapterfile = f"{safe_title}.chapters.txt"
-    outfile = "{0}.m4b".format(safe_title)
+    outfile = f"{safe_title}.m4b"
     # Run mp4box
     # Some versions (0.4.5 and below?) limit to 20 files per run
     # numruns = (len(burn['tracks']) + 19) / 20
@@ -124,7 +128,7 @@ def encode(title, burn, meta):
     ):
         if key in meta and meta[key]:
             m[t4[key]] = [meta[key]]
-    #'numtracks': numtracks,
+    # 'numtracks': numtracks,
     m.save()
     # Create the chapters file, chapterize, cleanup
     if os.path.exists("overdrive_chapters.txt"):
@@ -160,7 +164,6 @@ def main():
     burns = []
     burn = newburn()
     meta = {}
-    chapters = ""
     num_tracks = 0
     for file in files:
         # Preload the file size (something about MP4() can cause issues with stat)
@@ -177,14 +180,14 @@ def main():
         # Disk number
         try:
             (disknum, numdisks) = m["disk"][0]
-        except:
+        except Exception:
             disknum = numdisks = 0
         if group_by_disk and burn["disknum"] and burn["disknum"] != disknum:
             burns.append(burn)
             burn = newburn()
         burn["disknum"] = disknum
         # Need cover art?
-        cover_name = "cover_{0}.jpg".format(disknum)
+        cover_name = f"cover_{disknum}.jpg"
         if not os.path.exists(cover_name) and m.get("covr"):
             if len(m["covr"][0]) > 0:
                 with open(cover_name, "wb") as covrfile:
@@ -198,11 +201,11 @@ def main():
         # Track number
         try:
             (tracknum, numtracks) = m["trkn"][0]
-        except:
+        except Exception:
             tracknum = numtracks = 0
-        if burn["tmin"] == None or int(tracknum) <= int(burn["tmin"]):
+        if burn["tmin"] is None or int(tracknum) <= int(burn["tmin"]):
             burn["tmin"] = tracknum
-        if burn["tmax"] == None or int(tracknum) >= int(burn["tmax"]):
+        if burn["tmax"] is None or int(tracknum) >= int(burn["tmax"]):
             burn["tmax"] = tracknum
         if numtracks > num_tracks:
             num_tracks = numtracks
@@ -229,22 +232,21 @@ def main():
         ):
             if not force and key in meta:
                 if track[key] != meta[key]:
-                    raise ValueError(
-                        "{0} Mismatch:  {1} != {2}".format(key, track[key], meta[key])
-                    )
+                    raise ValueError(f"{key} Mismatch:  {track[key]} != {meta[key]}")
             else:
                 meta[key] = track[key]
         # Length and chapter info
         print(title)
         burn["chapters"] += f"{timestr(burn['tlen'])} {title}\n"
+        assert m.info is not None
         burn["tlen"] += m.info.length
         # Keep track of file size
         burn["tsize"] += filesize
         # Add the file
         burn["tracks"].append(file)
         # Long enough to break out a chunk?
-        if (max_length and burn["tlen"] >= max_length) or (
-            max_size and burn["tsize"] >= max_size
+        if (max_length is not None and burn["tlen"] >= max_length) or (
+            max_size is not None and burn["tsize"] >= max_size
         ):
             burns.append(burn)
             burn = newburn()
@@ -255,13 +257,13 @@ def main():
         if len(burns) == 1:
             title = meta["album"]
         elif group_by_disk and meta["numdisks"]:
-            title = "{0} - Disk {1} of {2}".format(
+            title = "{} - Disk {} of {}".format(
                 meta["album"],
                 str(burn["disknum"]).zfill(len(str(meta["numdisks"]))),
                 meta["numdisks"],
             )
         else:
-            title = "{0} - {1}-{2} of {3}".format(
+            title = "{} - {}-{} of {}".format(
                 meta["album"],
                 str(burn["tmin"]).zfill(max(2, len(str(num_tracks)))),
                 str(burn["tmax"]).zfill(max(2, len(str(num_tracks)))),

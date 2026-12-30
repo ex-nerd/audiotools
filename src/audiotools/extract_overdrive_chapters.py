@@ -14,12 +14,13 @@
 # with better than: 64kbps stereo, HE, optimize for voice
 #
 
-import os, sys, re
+import os
+import re
+import sys
+from collections import OrderedDict
+
 import mutagen.id3 as id3
 from mutagen.mp3 import MP3
-from mutagen import File
-
-from collections import OrderedDict
 
 
 def timestr(secs):
@@ -41,9 +42,11 @@ def load_mp3(total, dir, file):
 
     data = m.get("TXXX:OverDrive MediaMarkers")
     if not data:
-        print("Can't find TXXX data point for {0}".format(file))
+        print(f"Can't find TXXX data point for {file}")
         print(m.keys())
-        return
+        return (total, [])
+    if audio.info is None:
+        raise RuntimeError(f"No info for {file}")
     info = data.text[0]
     file_chapters = re.findall(
         r"<Name>\s*([^>]+?)\s*</Name><Time>\s*([\d:.]+)\s*</Time>", info, re.MULTILINE

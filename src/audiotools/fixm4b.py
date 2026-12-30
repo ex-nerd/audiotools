@@ -1,8 +1,9 @@
-import os, sys, re
+import os
+import re
 import subprocess
-import unicodedata
+import sys
+
 from mutagen.mp4 import MP4
-from pprint import pprint
 
 # https://mutagen.readthedocs.io/en/latest/api/mp4.html
 t4 = {
@@ -35,8 +36,9 @@ t4 = {
     "title": "\xa9nam",
     "titlesortorder": "sonm",
     "year": "\xa9day",
-    "tracknum": "trkn", # Tuple of track number and total tracks, e.g. [(12, 15),]
+    "tracknum": "trkn",  # Tuple of track number and total tracks, e.g. [(12, 15),]
 }
+
 
 def main():
     if len(sys.argv) > 1:
@@ -46,8 +48,8 @@ def main():
     print(path)
     os.chdir(path)
     # Remove this useless file
-    if os.path.exists('.DS_Store'):
-        os.remove('.DS_Store')
+    if os.path.exists(".DS_Store"):
+        os.remove(".DS_Store")
     # Load the files
     files = [filename for filename in os.listdir(".") if filename.endswith(".m4b")]
     files.sort()
@@ -61,7 +63,9 @@ def main():
                 filename_grouping = match.group(1)
             elif filename_grouping != match.group(1):
                 filename_grouping = None
-                print(f'Multiple potential groupings found: "{filename_grouping}" != "{match.group(1)}"')
+                print(
+                    f'Multiple potential groupings found: "{filename_grouping}" != "{match.group(1)}"'
+                )
                 break
     # Now process the files
     for file in files:
@@ -83,34 +87,38 @@ def main():
             groupnum = match.group(2)
         # Artist
         artist = m.get(t4["artist"], [""])[0].strip()
-        split_artist = [a.strip() for a in re.split(r'\s*/\s*', artist) if a.strip()]
+        split_artist = [a.strip() for a in re.split(r"\s*/\s*", artist) if a.strip()]
         # Composer
         composer = m.get(t4["composer"], [""])[0].strip()
         if composer:
-            composer = re.sub(r'^(Read|Narrated) by\b *', 'read by ', composer, re.IGNORECASE)
-            composer = re.sub(r'\s+', ' ', composer).strip()
-            if not composer.startswith('read by '):
-                composer = f'read by {composer}'
+            composer = re.sub(
+                r"^(Read|Narrated) by\b *", "read by ", composer, flags=re.IGNORECASE
+            )
+            composer = re.sub(r"\s+", " ", composer).strip()
+            if not composer.startswith("read by "):
+                composer = f"read by {composer}"
             if composer != m.get(t4["composer"], [""])[0]:
                 change["composer"] = composer.strip()
         elif len(split_artist) == 2:
             change["artist"] = split_artist[0].strip()
-            change["composer"] = f'read by {split_artist[1]}'.strip()
+            change["composer"] = f"read by {split_artist[1]}".strip()
         # Comments
         # pprint({"comments": m.get(t4["comment"], [])})
         comments = m.get(t4["comment"], [""])[0].strip()
         if comments:
-            comments = re.sub(r'<.+?>', ' ', comments)
-            comments = re.sub(r'[“”]', '"', comments)
-            comments = re.sub(r'[‘’]', '\'', comments)
-            comments = re.sub(r'\bb estselling\b', 'bestselling', comments, re.IGNORECASE)
-            comments = re.sub(r'\(Unabridged\)', '', comments, re.IGNORECASE)
-            comments = re.sub(r'\.\.+$', '…', comments)
-            comments = re.sub(r' *\w+$', '…', comments)
-            comments = re.sub(r'\\n', ' ', comments)
-            comments = re.sub(r'[, ]+…$', '…', comments)
-            comments = re.sub(r'(\.["\']?)\W*?…$', r'\g<1>', comments)
-            comments = re.sub(r'\s+', ' ', comments).strip()
+            comments = re.sub(r"<.+?>", " ", comments)
+            comments = re.sub(r"[“”]", '"', comments)
+            comments = re.sub(r"[‘’]", "'", comments)
+            comments = re.sub(
+                r"\bb estselling\b", "bestselling", comments, flags=re.IGNORECASE
+            )
+            comments = re.sub(r"\(Unabridged\)", "", comments, flags=re.IGNORECASE)
+            comments = re.sub(r"\.\.+$", "…", comments)
+            comments = re.sub(r" *\w+$", "…", comments)
+            comments = re.sub(r"\\n", " ", comments)
+            comments = re.sub(r"[, ]+…$", "…", comments)
+            comments = re.sub(r'(\.["\']?)\W*?…$', r"\g<1>", comments)
+            comments = re.sub(r"\s+", " ", comments).strip()
             if comments != m.get(t4["comment"], [""])[0]:
                 change["comment"] = comments
         # Grouping?
@@ -121,10 +129,12 @@ def main():
             # pprint({"grouping": grouping})
             # Can add an album sort order?
             if grouping:
-                sortorder = "{0} {1} - {2}".format(
+                sortorder = "{} {} - {}".format(
                     grouping, groupnum, m[t4["title"]][0].strip()
                 )
-                sortorder = re.sub(r'\(Unabridged\)', '', sortorder, re.IGNORECASE)
+                sortorder = re.sub(
+                    r"\(Unabridged\)", "", sortorder, flags=re.IGNORECASE
+                )
                 sortorder = sortorder.strip()
 
                 if m.get(t4["albumsortorder"], [""])[0] != sortorder:

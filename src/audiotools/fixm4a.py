@@ -5,13 +5,16 @@ tag name->field mappings, so this script might as well be licensed under
 the GPLv3, just like puddletag.
 """
 
+import os
+import re
+import sys
+import unicodedata
+
+import mutagen.id3 as id3
+from mutagen.mp4 import MP4
+
 # Set to true for test mode
 dryrun = False
-
-import os, sys, re
-import unicodedata
-from mutagen.mp4 import MP4
-import mutagen.id3 as id3
 
 t4 = {
     "album": "\xa9alb",
@@ -95,7 +98,7 @@ t3 = {
 
 def strip_accents(s):
     return "".join(
-        (c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+        c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn"
     )
 
 
@@ -169,10 +172,10 @@ def fix_title(s):
         "di",
         "with",
     ):
-        new = re.sub(r"( {0} )".format(term), _lowercase, new, flags=re.IGNORECASE)
+        new = re.sub(rf"( {term} )", _lowercase, new, flags=re.IGNORECASE)
         new = re.sub(
-            r"([^a-z,1-9]+) {0} ".format(term),
-            r"\1 {0} ".format(term.title()),
+            rf"([^a-z,1-9]+) {term} ",
+            rf"\1 {term.title()} ",
             new,
             flags=re.IGNORECASE,
         )
@@ -205,7 +208,7 @@ def fix_name(s):
     new = new.replace("\xbf", "")  # upside down ?
     new = fix_title(new)
     new = new.replace('"', "")
-    new = re.sub("\s*&\s*", " and ", new)
+    new = re.sub(r"\s*&\s*", " and ", new)
     new = re.sub(r"[\\/:*?<>|]+", "-", new)  # characters unfriendly to win/mac
     new = re.sub(r" -(?! )", " ", new)
     new = re.sub(r"\s+", " ", new)
@@ -221,8 +224,8 @@ def fix_name(s):
 
 
 def fix_name_full(new):
-    new = re.sub("\(.+\)", "", new)
-    new = re.sub("\[.+\]", "", new)
+    new = re.sub(r"\(.+\)", "", new)
+    new = re.sub(r"\[.+\]", "", new)
     new = fix_name(new)
     return new
 
@@ -237,7 +240,7 @@ def load_mp4(dir, file, _numtracks=None, _disk=None, _numdisks=None):
     # Adjust num tracks
     try:
         (track, numtracks) = m["trkn"][0]
-    except:
+    except Exception:
         track = numtracks = 0
     if numtracks == 0:
         if _numtracks:
@@ -250,7 +253,7 @@ def load_mp4(dir, file, _numtracks=None, _disk=None, _numdisks=None):
     # Try to detect disk numbers
     try:
         (disk, numdisks) = m["disk"][0]
-    except:
+    except Exception:
         disk = numdisks = 0
     # Use this bit to force num_disks
     # @todo detect numdisks
@@ -284,16 +287,14 @@ def load_mp4(dir, file, _numtracks=None, _disk=None, _numdisks=None):
         m[t4["title"]] = [title]
         changed.append("title")
     # Generate a new name
-    new = fix_name_full(
-        "{0} {1}.m4a".format(str(track).zfill(max(2, len(str(numtracks)))), title)
-    )
+    new = fix_name_full(f"{str(track).zfill(max(2, len(str(numtracks))))} {title}.m4a")
     if disk > 0 and numdisks > 1:
-        new = "{0}-{1}".format(str(disk).zfill(len(str(numdisks))), new)
+        new = f"{str(disk).zfill(len(str(numdisks)))}-{new}"
     try:
-        if file.decode("utf-8") == new.decode("utf-8"):
+        if file == new:
             new = None
     except:
-        print(f"  FILE:  {os.path.join(dirname, file)}")
+        print(f"  FILE:  {os.path.join(dir, file)}")
         raise
     # Return
     return (m, new, changed)
@@ -312,12 +313,12 @@ def load_mp3(dir, file, _numtracks=None, _disk=None, _numdisks=None):
         track = m[t3["track"]].text[0]
         if "/" in track:
             (track, numtracks) = track.split("/")
-    except:
+    except Exception:
         track = numtracks = 0
     if numtracks == 0:
         if _numtracks:
             numtracks = _numtracks
-            m[t3["track"]] = id3.TRCK(0, "{0}/{1}".format(track, numtracks))
+            m[t3["track"]] = id3.TRCK(0, f"{track}/{numtracks}")
             changed.append("track")
         else:
             print(f"  no numtracks for {file}")
@@ -328,12 +329,12 @@ def load_mp3(dir, file, _numtracks=None, _disk=None, _numdisks=None):
         disk = m[t3["disk"]].text[0]
         if "/" in disk:
             (disk, numdisks) = disk.split("/")
-    except:
+    except Exception:
         disk = numdisks = 0
     if _disk and _numdisks and not int(disk) and not int(numdisks):
         disk = str(_disk).zfill(len(str(_numdisks)))
         numdisks = _numdisks
-        m[t3["disk"]] = id3.TPOS(0, "{0}/{1}".format(disk, numdisks))
+        m[t3["disk"]] = id3.TPOS(0, f"{disk}/{numdisks}")
         changed.append("disk")
     elif str(_disk) != "0" and str(disk) != "0" and str(disk) != str(_disk):
         print(f"  Disknum mismatch {disk} != {_disk} on {file}")
@@ -342,7 +343,7 @@ def load_mp3(dir, file, _numtracks=None, _disk=None, _numdisks=None):
         if _numdisks:
             disk = str(disk).zfill(len(str(_numdisks)))
             numdisks = _numdisks
-            m[t3["disk"]] = id3.TPOS(0, "{0}/{1}".format(disk, numdisks))
+            m[t3["disk"]] = id3.TPOS(0, f"{disk}/{numdisks}")
             changed.append("disk")
         else:
             print(f"  disknum but no numdisks on {file}")
@@ -365,13 +366,11 @@ def load_mp3(dir, file, _numtracks=None, _disk=None, _numdisks=None):
         title = ""
         changed.append("title")
     # Generate a new name
-    new = fix_name_full(
-        "{0} {1}.mp3".format(str(track).zfill(max(2, len(str(numtracks)))), title)
-    )
+    new = fix_name_full(f"{str(track).zfill(max(2, len(str(numtracks))))} {title}.mp3")
     if int(disk) > 0 and int(numdisks) > 1:
-        new = "{0}-{1}".format(str(disk).zfill(len(str(numdisks))), new)
+        new = f"{str(disk).zfill(len(str(numdisks)))}-{new}"
     try:
-        if file.decode("utf-8") == new.decode("utf-8"):
+        if file == new:
             new = None
     except:
         print(f"  FILE:  {os.path.join(dir, file)}")
@@ -380,16 +379,16 @@ def load_mp3(dir, file, _numtracks=None, _disk=None, _numdisks=None):
     return (m, new, changed)
 
 
-def visit(arg, dirname, names):
+def visit(dirname, dirnames, filenames):
     print(dirname)
     # Do some math/checking for disk number info
     parent = os.path.dirname(dirname)
     thisdir = os.path.basename(dirname)
-    m = re.search(r"(?:cd|dis[ck])\s+([AB]|\d+)\b", thisdir, flags=re.IGNORECASE)
+    match = re.search(r"(?:cd|dis[ck])\s+([AB]|\d+)\b", thisdir, flags=re.IGNORECASE)
     disknum = 0
     numdisks = 0
-    if m:
-        disknum = m.group(1)
+    if match:
+        disknum = match.group(1)
         if disknum == "A":
             disknum = 1
         elif disknum == "B":
@@ -399,9 +398,11 @@ def visit(arg, dirname, names):
         for dir in os.listdir(parent):
             if not os.path.isdir(os.path.join(parent, dir)):
                 continue
-            m = re.search(r"(?:cd|dis[ck])\s+([AB]|\d+)\b", dir, flags=re.IGNORECASE)
-            if m:
-                d = m.group(1)
+            match = re.search(
+                r"(?:cd|dis[ck])\s+([AB]|\d+)\b", dir, flags=re.IGNORECASE
+            )
+            if match:
+                d = match.group(1)
                 if d == "A":
                     d = 1
                 elif d == "B":
@@ -412,7 +413,7 @@ def visit(arg, dirname, names):
     # Parse the files
     mp3 = []
     m4a = []
-    for file in names:
+    for file in filenames:
         if file.startswith("."):
             continue
         elif file.endswith(".m4a"):
@@ -423,11 +424,11 @@ def visit(arg, dirname, names):
             try:
                 # Clean up the name
                 if os.path.isdir(os.path.join(dirname, file)):
-                    new = fix_name(file.decode("utf-8"))
+                    new = fix_name(file)
                 else:
-                    new = fix_name_full(file.decode("utf-8"))
+                    new = fix_name_full(file)
                 # print os.path.join(dirname, file)
-                if file.decode("utf-8") != new.decode("utf-8"):
+                if file != new:
                     print(f"  {file}\n    {new}")
                     if not dryrun:
                         os.rename(
@@ -537,6 +538,7 @@ def visit(arg, dirname, names):
             if not dryrun:
                 os.rename(os.path.join(dirname, file), os.path.join(dirname, name))
 
+
 def main():
     if len(sys.argv) > 1:
         path = os.path.abspath(sys.argv[1])
@@ -544,4 +546,5 @@ def main():
         path = os.path.abspath(".")
     print(path)
 
-    os.path.walk(path, visit, None)
+    for dirname, dirnames, filenames in os.walk(path):
+        visit(dirname, dirnames, filenames)

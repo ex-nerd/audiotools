@@ -1,0 +1,49 @@
+[project]
+name = "audiotools"
+version = "0.0.3"
+description = "Miscellaneous audio utility scripts for maintaining a clean digital audio library."
+readme = "README.md"
+requires-python = ">=3.15"
+dependencies = ["mutagen>=1.47.0"]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["audiotools"]
+
+[dependency-groups]
+dev = ["pytest>=9.0.0", "ruff>=0.15.16", "ty>=0.0.44"]
+
+[tool.uv]
+package = true
+
+[project.scripts]
+buildm4b = "audiotools.buildm4b:main"
+extract_overdrive_chapters = "audiotools.extract_overdrive_chapters:main"
+fixm4a = "audiotools.fixm4a:main"
+fixm4b = "audiotools.fixm4b:main"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+exclude = [
+    ".eggs",
+    ".git",
+    ".git-rewrite",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".venv",
+    ".vscode",
+]
+
+[tool.ruff.lint]
+preview = true
+select = ["E", "F", "W", "I", "B", "C4", "UP"]
+ignore = ["D203", "D213", "E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
