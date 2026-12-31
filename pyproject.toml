@@ -20,10 +20,11 @@ dev = ["pytest>=9.0.0", "ruff>=0.15.16", "ty>=0.0.44"]
 package = true
 
 [project.scripts]
-buildm4b = "audiotools.buildm4b:main"
+build-m4b = "audiotools.build_m4b:main"
+audit-m4b = "audiotools.audit_m4b:main"
 extract_overdrive_chapters = "audiotools.extract_overdrive_chapters:main"
-fixm4a = "audiotools.fixm4a:main"
-fixm4b = "audiotools.fixm4b:main"
+fix-m4a = "audiotools.fix_m4a:main"
+fix-m4b = "audiotools.fix_m4b:main"
 
 [tool.ruff]
 target-version = "py314"
